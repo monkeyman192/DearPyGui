@@ -3,10 +3,9 @@ from setuptools.command import build_py
 import distutils.cmd
 from codecs import open
 import os
-from os import path
-import textwrap
 import sys
 import shutil
+import struct
 import subprocess
 
 wip_version = "2.3"
@@ -43,6 +42,17 @@ def get_platform():
     
     return platforms[sys.platform]
 
+
+def get_arch_name():
+    # Get the name of the architecture to be passed in for the `-A` argument of cmake for windows.
+    bitness = struct.calcsize('P') * 8
+    if get_platform() == 'Windows':
+        if bitness == 32:
+            return 'win32'
+        return 'x64'
+    return ''
+
+
 class BinaryDistribution(Distribution):
     def has_ext_modules(var):
         return True
@@ -65,12 +75,10 @@ class DPGBuildCommand(distutils.cmd.Command):
         return
 
     if get_platform() == "Windows":
-        command = [r'set PATH="C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin";"C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin";"C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin";%PATH% && ']
-        command.append("mkdir cmake-build-local && ")
+        command = ["mkdir cmake-build-local && "]
         command.append("cd cmake-build-local && ")
-        command.append('cmake .. -G "Visual Studio 17 2022" -A "x64" -DMVDIST_ONLY=True -DMVDPG_VERSION=')
-        command.append(version_number() + " -DMV_PY_VERSION=")
-        command.append(str(sys.version_info[0]) + "." + str(sys.version_info[1]) + " && ")
+        command.append("SET CMAKE_POLICY_VERSION_MINIMUM=3.5 && ")
+        command.append('cmake .. -A "' + get_arch_name() + '" -DMVDIST_ONLY=True -DMVDPG_VERSION='+version_number()+ " -DMV_PY_VERSION="+ str(sys.version_info[0]) + "." + str(sys.version_info[1])+" && ")
         command.append("cd .. && cmake --build cmake-build-local --config Release")
         self.announce('Running command: %s' % "Dear PyGui Build for Windows", level=distutils.log.INFO)
         subprocess.check_call(''.join(command), env=os.environ, shell=True)
